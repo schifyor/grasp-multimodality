@@ -255,7 +255,6 @@ def generate(
         notes,
     )
 
-    raw_input = input
     image_url = None
     if isinstance(raw_input, dict):
         image_url = raw_input.get("image_url")
