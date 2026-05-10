@@ -43,6 +43,7 @@ from grasp.utils import (
     format_prefixes,
     format_response,
     format_section,
+    image_url_to_base64,
 )
 
 
@@ -147,7 +148,11 @@ def setup(config: GraspConfig) -> tuple[list[KgManager], dict[str, EmbeddingMode
     managers: list[KgManager] = []
     for kg in config.knowledge_graphs:
         manager = load_kg_manager(kg)
-        models = manager.load_models(models)
+        models = manager.load_models(
+            models,
+            embedding_model=config.embedding_model,
+            clip_model=config.clip_model,
+        )
         managers.append(manager)
 
     return managers, models
@@ -255,12 +260,18 @@ def generate(
         notes,
     )
 
+    # save the raw input, in case an image is attached
+    raw_input = input
+
     image_url = None
     if isinstance(raw_input, dict):
         image_url = raw_input.get("image_url")
         text_input = raw_input.get("input", "")
     else:
         text_input = raw_input
+    
+    if isinstance(image_url, str) and image_url.startswith("http"):
+        image_url = image_url_to_base64(image_url)
 
     text_input = task.setup(text_input)
     # items the setup made known were shown by no tool call
@@ -505,6 +516,7 @@ def generate(
                     task.provenance.known,
                     task,
                     example_indices,
+                    image_url
                 )
             except Exception as e:
                 tool_call.error = str(e)
