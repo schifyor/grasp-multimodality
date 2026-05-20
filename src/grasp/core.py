@@ -152,6 +152,7 @@ def setup(config: GraspConfig) -> tuple[list[KgManager], dict[str, EmbeddingMode
             models,
             embedding_model=config.embedding_model,
             clip_model=config.clip_model,
+            clap_model=config.clap_model,
         )
         managers.append(manager)
 
