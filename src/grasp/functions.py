@@ -1,13 +1,9 @@
 import json
 import math
 import time
-import os
 from dataclasses import dataclass
-from enum import Enum
 from itertools import chain
 from typing import TYPE_CHECKING, Annotated, Iterable, Literal
-
-import numpy as np
 
 from grammar_utils.parse import LR1Parser  # type: ignore
 from pydantic import BaseModel, Field
@@ -19,8 +15,6 @@ from grasp.manager import KgManager, find_manager, split_managers
 from grasp.manager.normalizer import Normalizer
 from grasp.manager.utils import get_common_sparql_prefixes
 from grasp.model import FunctionDefinition, ToolCallResult
-from grasp.model.base import Message, Response, ResponseMessage
-from grasp.model.openai import OpenAICompletionsModel
 from grasp.shapes import PropertyProfile, Shapes, ShapeView
 from grasp.sparql.term import parse_into_binding
 from grasp.sparql.types import (
@@ -53,12 +47,10 @@ from grasp.utils import (
     FunctionCallException,
     format_enumerate, format_list,
 )
-from grasp.multimodal.functions import (
-    analyze,
-    load,
-    guess_modality_type,
+from grasp.multimodal.utils import (
     Modality,
     ModalityTypes,
+    guess_modality_type,
 )
 
 if TYPE_CHECKING:
@@ -68,9 +60,10 @@ if TYPE_CHECKING:
 # to unconstrained ones above it, results shown to the model are cut off at it
 MAX_RESULT_ROWS = 131072
 
-MODALITY_QUERY_TYPES = {
-    "text": [("text", "textual search query")],
-    "image": [("image", "URL pointing to an image")],
+MODALITY_QUERY_TYPES: dict[Modality, list[tuple[str, str]]] = {
+    Modality.TEXT: [(Modality.TEXT.value, "textual search query")],
+    Modality.IMAGE: [(Modality.IMAGE.value, "URL pointing to an image")],
+    Modality.AUDIO: [(Modality.AUDIO.value, "URL or path pointing to an audio file")],
 }
 
 
@@ -244,8 +237,8 @@ QUERY_TYPE_DESCRIPTION = "How to interpret the query string: " + ", ".join(
 
 # offered when more than one modality is known, otherwise the query is text
 class MultimodalSearchFilterArgs(SearchFilterArgs):
-    query_type: Literal["image", "text"] = Field(
-        default="text",
+    query_type: Modality = Field(
+        default=Modality.TEXT,
         description=QUERY_TYPE_DESCRIPTION,
     )
 
@@ -279,10 +272,21 @@ class SearchConstraintsArgs(BaseModel):
 
 # offered when more than one modality is known, otherwise the query is text
 class MultimodalSearchConstraintsArgs(SearchConstraintsArgs):
-    query_type: Literal["image", "text"] = Field(
-        default="text",
+    query_type: Modality = Field(
+        default=Modality.TEXT,
         description=QUERY_TYPE_DESCRIPTION,
     )
+
+
+def _parse_query_type(fn_args: dict) -> Modality:
+    raw = fn_args.get("query_type", Modality.TEXT.value)
+    try:
+        return Modality(raw)
+    except ValueError:
+        raise FunctionCallException(
+            f"Unknown query_type '{raw}', expected one of: "
+            + ", ".join(m.value for m in Modality)
+        )
 
 
 def kg_functions(
@@ -312,7 +316,7 @@ def kg_functions(
                 continue
             known_modalities.update(idx.index.modality)
 
-    assert all(mod in MODALITY_QUERY_TYPES for mod in known_modalities), (
+    assert all(Modality(mod) in MODALITY_QUERY_TYPES for mod in known_modalities), (
         f"Unknown modality in {known_modalities}"
     )
     index_names = sorted(known_indices)
@@ -607,6 +611,7 @@ def call_function(
             search_args.query,
             config.search_k,
             known,
+            _parse_query_type(fn_args),
             page=search_args.page,
             max_pages=config.search_max_pages,
         )
@@ -619,6 +624,7 @@ def call_function(
             search_args.query,
             config.search_k,
             known,
+            _parse_query_type(fn_args),
             page=search_args.page,
             max_pages=config.search_max_pages,
         )
@@ -643,6 +649,7 @@ def call_function(
             search_args.query,
             config.search_k,
             known,
+            _parse_query_type(fn_args),
             page=search_args.page,
             max_pages=config.search_max_pages,
         )
@@ -658,6 +665,7 @@ def call_function(
             {"subject": entity_args.entity},
             config.search_k,
             known,
+            _parse_query_type(fn_args),
             request_timeout=config.sparql_request_timeout,
             read_timeout=config.sparql_read_timeout,
             page=entity_args.page,
@@ -680,6 +688,7 @@ def call_function(
             {"property": object_args.property},
             config.search_k,
             known,
+            _parse_query_type(fn_args),
             request_timeout=config.sparql_request_timeout,
             read_timeout=config.sparql_read_timeout,
             page=object_args.page,
@@ -700,6 +709,7 @@ def call_function(
             constraints.model_dump() if constraints is not None else None,
             config.search_k,
             known,
+            _parse_query_type(fn_args),
             constraints_args.query_type,
             config.sparql_request_timeout,
             config.sparql_read_timeout,
@@ -719,6 +729,7 @@ def call_function(
             filter_args.query,
             config.search_k,
             known,
+            _parse_query_type(fn_args),
             filter_args.query_type,
             config.know_before_use,
             config.sparql_request_timeout,
@@ -739,7 +750,6 @@ def call_function(
         manager = None
 
         model_choice = fn_args["models"]
-        print(f"[DEBUG]: Model Choice: {model_choice}")
         if not model_choice:
             raise FunctionCallException("no model choice given for analysis")
 
@@ -992,7 +1002,7 @@ def search_entity(
     query: str,
     k: int,
     known: set[str],
-    query_type: str = "text",
+    query_type: Modality = Modality.TEXT,
     page: int = 1,
     max_pages: int = 10,
 ) -> SearchResult:
@@ -1015,7 +1025,7 @@ def search_property(
     query: str,
     k: int,
     known: set[str],
-    query_type: str = "text",
+    query_type: Modality = Modality.TEXT,
     page: int = 1,
     max_pages: int = 10,
 ) -> SearchResult:
@@ -1038,7 +1048,7 @@ def search_literal(
     query: str,
     k: int,
     known: set[str],
-    query_type: str = "text",
+    query_type: Modality = Modality.TEXT,
     page: int = 1,
     max_pages: int = 10,
 ) -> SearchResult:
@@ -1573,7 +1583,7 @@ def search_with_constraints(
     constraints: dict[str, str | None] | None,
     k: int,
     known: set[str],
-    query_type: str = "text",
+    query_type: Modality = Modality.TEXT,
     request_timeout: float | tuple[float, float] | None = None,
     read_timeout: float | None = None,
     page: int = 1,
@@ -1842,7 +1852,7 @@ def search_with_filter(
     query: str,
     k: int,
     known: set[str],
-    query_type: str = "text",
+    query_type: Modality = Modality.TEXT,
     know_before_use: bool = False,
     request_timeout: float | tuple[float, float] | None = None,
     read_timeout: float | None = None,
