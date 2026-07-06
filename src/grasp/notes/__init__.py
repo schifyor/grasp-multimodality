@@ -126,7 +126,7 @@ def take_notes_from_samples(
 
     agent_logger = get_logger("GRASP AGENT", log_level)
 
-    managers, models = setup(config)
+    managers, models, _ = setup(config)
     examples_model = models.get(f"sentence-transformer/{config.embedding_model}")
     if examples_model is not None:
         assert isinstance(examples_model, SentenceTransformerModel), (
@@ -289,7 +289,7 @@ def take_notes_from_outputs(
 
     agent_logger = get_logger("GRASP AGENT", log_level)
 
-    managers, _ = setup(config)
+    managers, _, _ = setup(config)
     notes, kg_notes = load_notes(config)
     if start_round > 0:
         notes, kg_notes = load_previous_notes(config, out_dir, task, start_round)
