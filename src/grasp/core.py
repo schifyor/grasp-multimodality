@@ -170,7 +170,7 @@ def setup(config: GraspConfig) -> tuple[list[KgManager], dict[str, EmbeddingMode
         )
         managers.append(manager)
 
-    return managers, models,
+    return managers, models
 
 
 def load_notes(config: GraspConfig) -> tuple[list[str], dict[str, list[str]]]:
