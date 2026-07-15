@@ -47,11 +47,7 @@ from grasp.utils import (
     FunctionCallException,
     format_enumerate, format_list,
 )
-from grasp.multimodal.utils import (
-    Modality,
-    ModalityTypes,
-    guess_modality_type,
-)
+from grasp.multimodal.utils import Modality
 
 if TYPE_CHECKING:
     from grasp.tasks.base import GraspTask
@@ -122,13 +118,6 @@ class LoadArgs(BaseModel):
         description=(
             "The modality of the input. "
             "Use 'image' for visual media and 'audio' for acoustic media."
-        ),
-    )
-    datatype: ModalityTypes = Field(
-        description=(
-            "The storage or transport format of the provided input. "
-            "Use 'url' for remote resources, 'base64' for encoded media, "
-            "and 'file' for local file paths."
         ),
     )
 
@@ -298,6 +287,7 @@ def kg_functions(
     list_k: int,
     search_k: int,
     search_max_pages: int,
+    enable_load: bool = False,
 ) -> list[FunctionDefinition]:
     assert fn_set in [
         "base",
@@ -355,17 +345,6 @@ list(kg="wikidata", property="wdt:P19")""",
             {"kg": kgs},
         ),
         FunctionDefinition(
-            "load",
-            (
-                "Load and normalize multimodal input for downstream analysis. "
-                "Supported modalities are image and audio. "
-                "Supported datatypes are url, base64, and file. "
-                "Use this tool when visual or acoustic inspection of the original media "
-                "is required. The function returns a normalized payload suitable for analyze()."
-            ),
-            LoadArgs,
-        ),
-        FunctionDefinition(
             "analyze",
             (
                 "Analyze multimodal input. Supported modalities are image and audio. "
@@ -377,6 +356,20 @@ list(kg="wikidata", property="wdt:P19")""",
             {"kg": [*kgs, None]},
         ),
     ]
+
+    if enable_load:
+        fns.append(
+            FunctionDefinition(
+                "load",
+                (
+                    "Load and normalize multimodal input for downstream analysis. "
+                    "Supported modalities are image and audio. "
+                    "Use this tool when visual or acoustic inspection of the original media "
+                    "is required. The function returns a normalized payload suitable for analyze()."
+                ),
+                LoadArgs,
+            )
+        )
 
     if fn_set == "base":
         return fns
@@ -745,50 +738,22 @@ def call_function(
         return json.dumps(load(
             fn_args["input"],
             fn_args["modality"],
-            fn_args["datatype"],
+            user_input=user_input
         ))
 
     elif fn_name == "analyze":
-        kg = fn_args["kg"]
         manager = None
-
-        model_choice = fn_args["models"]
-        if not model_choice:
-            raise FunctionCallException("no model choice given for analysis")
-
-        vision_models = config.get_vision_models
-        models = [model for model in vision_models if model.model in model_choice]
-
+        kg = fn_args["kg"]
         if kg is not None:
             manager, _ = find_manager(managers, kg)
-
-        input_arg = str(fn_args["input"])
-        if input_arg.startswith("USER_INPUT"):
-            if user_input is None:
-                raise FunctionCallException("No user media input available")
-            try:
-                i = int(input_arg[len("USER_INPUT"):])
-            except ValueError as exc:
-                raise FunctionCallException(
-                    f"Invalid USER_INPUT reference: {input_arg}"
-                ) from exc
-            if i < 1 or i > len(user_input):
-                raise FunctionCallException(
-                    f"USER_INPUT index out of range: {i} (available: {len(user_input)})"
-                )
-            input = user_input[i - 1]
-        else:
-            input = fn_args["input"]
-
-        modality_type = guess_modality_type(input)
-
         return analyze(
-            input=input,
+            input=fn_args["input"],
             modality=fn_args["modality"],
-            input_type=modality_type,
+            models=fn_args["models"],
+            config=config,
             manager=manager,
-            models=models,
             prompt=fn_args["prompt"],
+            user_input=user_input,
         )
 
     elif fn_name == "get_class_shape":
