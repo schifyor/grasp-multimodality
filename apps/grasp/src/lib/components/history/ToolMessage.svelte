@@ -3,6 +3,7 @@
   import MessageCard from './MessageCard.svelte';
   import MarkdownContent from '../common/MarkdownContent.svelte';
   import SparqlBlock from '../common/SparqlBlock.svelte';
+  import AnalyzeResultView from '../common/AnalyzeResultView.svelte';
   import AnnotationsResult from './AnnotationsResult.svelte';
   import ExamplesResult from './ExamplesResult.svelte';
   import SearchResults from './SearchResults.svelte';
@@ -31,7 +32,10 @@
   const PRIMARY_INPUT_KEYS = ['input', 'user_input', 'url', 'uri', 'query', 'text', 'prompt'];
 
   let showExtraArgs = false;
+
   let sparql = null;
+  let analyzeData = null;
+  let analyzeModelName = '';
 
   $: toolName = typeof message?.name === 'string' ? message.name : '';
   $: shouldCollapseArgs = COLLAPSED_TOOL_NAMES.has(toolName);
@@ -68,6 +72,10 @@
   $: if (!shouldCollapseArgs) {
     showExtraArgs = false;
   }
+
+  $: analyzeParseResult = parseAnalyzeResult(toolName, message?.result);
+  $: analyzeData = analyzeParseResult?.payload ?? null;
+  $: analyzeModelName = analyzeParseResult?.modelName ?? '';
 
   const qleverLink = null;
 
@@ -221,6 +229,24 @@
   function normalizeWhitespace(text) {
     return text.replace(/\s+/g, ' ').trim();
   }
+
+  function parseAnalyzeResult(name, value) {
+    if (name !== 'analyze' || typeof value !== 'string') return null;
+    const trimmed = value.trim();
+    if (!trimmed) return null;
+
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+      const [firstModelName] = Object.keys(parsed);
+      if (!firstModelName) return null;
+      const payload = parsed[firstModelName];
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null;
+      return { payload, modelName: firstModelName };
+    } catch {
+      return null;
+    }
+  }
 </script>
 
 <svelte:window on:click={handleWindowClick} on:keydown={handleWindowKeydown} />
@@ -333,6 +359,7 @@
     </div>
   {/if}
 
+<<<<<<< HEAD
   <!-- data-later on result parts marks the items later calls use -->
   <div class="later-wrap" bind:this={wrapEl}>
   <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -343,7 +370,9 @@
     on:click={handleResultEvent}
     on:keydown={handleResultEvent}
   >
-  {#if result?.type === 'search'}
+  {#if analyzeData}
+    <AnalyzeResultView payload={analyzeData} modelName={analyzeModelName} raw={message.result} />
+  {:else if result?.type === 'search'}
     <SearchResults {result} />
   {:else if result?.type === 'boolean'}
     <BooleanResult {result} />
