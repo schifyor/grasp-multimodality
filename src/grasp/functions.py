@@ -288,6 +288,7 @@ def kg_functions(
     search_k: int,
     search_max_pages: int,
     enable_load: bool = False,
+    enable_analyze: bool = False,
 ) -> list[FunctionDefinition]:
     assert fn_set in [
         "base",
@@ -344,30 +345,20 @@ list(kg="wikidata", property="wdt:P19")""",
             ListArgs,
             {"kg": kgs},
         ),
-        FunctionDefinition(
-            "analyze",
-            (
-                "Analyze multimodal input. Supported modalities are image and audio. "
-                "For images, provide a prompt describing what visual information should be extracted. "
-                "For audio, the function can generate an acoustic description or answer an audio-related prompt. "
-                "This function routes internally to the correct helper function depending on modality."
-            ),
-            AnalyzeArgs,
-            {"kg": [*kgs, None]},
-        ),
     ]
 
-    if enable_load:
+    if enable_analyze:
         fns.append(
             FunctionDefinition(
-                "load",
+                "analyze",
                 (
-                    "Load and normalize multimodal input for downstream analysis. "
-                    "Supported modalities are image and audio. "
-                    "Use this tool when visual or acoustic inspection of the original media "
-                    "is required. The function returns a normalized payload suitable for analyze()."
+                    "Analyze multimodal input. Supported modalities are image and audio. "
+                    "For images, provide a prompt describing what visual information should be extracted. "
+                    "For audio, the function can generate an acoustic description or answer an audio-related prompt. "
+                    "This function routes internally to the correct helper function depending on modality."
                 ),
-                LoadArgs,
+                AnalyzeArgs,
+                {"kg": [*kgs, None]},
             )
         )
 
