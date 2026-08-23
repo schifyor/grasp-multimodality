@@ -47,7 +47,14 @@ from grasp.utils import (
     FunctionCallException,
     format_enumerate, format_list,
 )
-from grasp.multimodal.utils import Modality
+from grasp.multimodal.functions import (
+    analyze,
+    load,
+)
+from grasp.multimodal.utils import (
+    Modality,
+    extract_user_input,
+)
 
 if TYPE_CHECKING:
     from grasp.tasks.base import GraspTask
@@ -727,9 +734,8 @@ def call_function(
 
     elif fn_name == "load":
         return json.dumps(load(
-            fn_args["input"],
+            extract_user_input(fn_args["input"], user_input),
             fn_args["modality"],
-            user_input=user_input
         ))
 
     elif fn_name == "analyze":
