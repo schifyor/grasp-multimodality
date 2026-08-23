@@ -551,6 +551,7 @@ class KgManager:
             matched_label=matched_via,
         )
 
+    @staticmethod
     def get_embedding_model_key(index: EmbeddingIndex) -> str:
         assert index.model is not None, "Embedding index must have model metadata"
         provider = index.provider or "sentence-transformer"
@@ -692,7 +693,9 @@ class KgManager:
         kwargs = {}
         if kg_index.index.index_type == "embedding":
             assert isinstance(kg_index.index, EmbeddingIndex)
-            kwargs["embedding"] = self.embed_query(kg_index.index, query, query_type)
+            kwargs["embedding"] = self.embed_query(
+                kg_index.index, query, query_type, self.embedding_models
+            )
         else:
             kwargs["query"] = query
 

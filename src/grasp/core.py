@@ -285,14 +285,16 @@ def generate(
     # save the raw input, in case an image is attached
     raw_input = input
 
+    # setup task first, so tasks can configure based on input
+    # (e.g. auto-setup accesses self.input in function_definitions)
+    text_input = task.setup(raw_input)
+
     enable_load = Modality.IMAGE in config.get_default_model.modality and config.load_user_input
 
     image_urls: list[str] = []
     audio_inputs: list[str] = []
 
     if isinstance(raw_input, dict):
-        text_input = raw_input.get("input", "")
-
         raw_images = raw_input.get("image_input")
         if raw_images is None:
             raw_images = raw_input.get("image_url")
@@ -307,8 +309,6 @@ def generate(
             raw_audio = [raw_audio]
         if isinstance(raw_audio, list):
             audio_inputs = [x for x in raw_audio if isinstance(x, str) and x.strip()]
-    else:
-        text_input = raw_input
 
     normalized_images: list[str] = []
     for image in image_urls:
@@ -323,7 +323,6 @@ def generate(
         media_inputs = [*image_urls, *audio_inputs]
     media_hint = media_reference_hint(len(image_urls), len(audio_inputs))
 
-    text_input = task.setup(text_input)
     # items the setup made known were shown by no tool call
     task.provenance.attribute_known()
 
@@ -340,6 +339,7 @@ def generate(
         )
     fns.extend(task.function_definitions())
     task.provenance.add_functions(fns)
+
     yield {"type": "input", "input": text_input}
 
     model = custom_model or get_model(config.get_default_model)
