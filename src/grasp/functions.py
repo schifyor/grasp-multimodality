@@ -362,10 +362,10 @@ list(kg="wikidata", property="wdt:P19")""",
                     "Analyze multimodal input. Supported modalities are image and audio. "
                     "For images, provide a prompt describing what visual information should be extracted. "
                     "For audio, the function can generate an acoustic description or answer an audio-related prompt. "
+                    "For audio, the local fallback only generates sound captions. "
                     "This function routes internally to the correct helper function depending on modality."
                 ),
                 AnalyzeArgs,
-                {"kg": [*kgs, None]},
             )
         )
 
@@ -740,16 +740,11 @@ def call_function(
         ))
 
     elif fn_name == "analyze":
-        manager = None
-        kg = fn_args["kg"]
-        if kg is not None:
-            manager, _ = find_manager(managers, kg)
         return analyze(
             input=fn_args["input"],
             modality=fn_args["modality"],
             models=fn_args["models"],
             config=config,
-            manager=manager,
             prompt=fn_args["prompt"],
             user_input=user_input,
         )
