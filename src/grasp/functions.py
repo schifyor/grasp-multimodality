@@ -354,6 +354,20 @@ list(kg="wikidata", property="wdt:P19")""",
         ),
     ]
 
+    if enable_load:
+        fns.append(
+            FunctionDefinition(
+                "load",
+                (
+                    "Load and normalize multimodal input for downstream analysis. "
+                    "Supported modalities are image and audio. "
+                    "Use this tool when visual or acoustic inspection of the original media "
+                    "is required. The function returns a normalized payload suitable for analyze()."
+                ),
+                LoadArgs,
+            )
+        )
+
     if enable_analyze:
         fns.append(
             FunctionDefinition(
