@@ -888,19 +888,28 @@ def run_grasp(args: argparse.Namespace) -> None:
             if id is None:
                 ipt["id"] = str(i)
 
+            media = {}
             if isinstance(ipt, dict):
-                image_urls = ipt.get("image_url")
+                media = {
+                    key: ipt[key]
+                    for key in ("image_input", "image_url")
+                    if ipt.get(key) is not None
+                }
 
             if input_field is not None and not is_multimodal_payload(ipt):
                 ipt = extract_field(ipt, input_field)
 
-            if image_urls is not None:
-                if isinstance(ipt, dict):
-                    ipt["image_url"] = image_urls
-                else:
-                    ipt = {"input": ipt, "image_url": image_urls}
-
             assert ipt is not None, (f"Input not found for input {i:,}")
+
+            if media:
+                if isinstance(ipt, dict):
+                    ipt.update(media)
+                else:
+                    inputs[i] = {
+                        "id": extract_field(inputs[i], "id"),
+                        "input": ipt,
+                        **media,
+                    }
 
         if args.shuffle:
             assert config.seed is not None, (

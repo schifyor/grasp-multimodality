@@ -5,7 +5,7 @@ import json
 import tempfile
 from enum import Enum
 from urllib.request import Request, urlopen
-from PIL import Image
+from PIL import Image, ImageOps
 import numpy as np
 from grasp.configs import Modality
 from grasp.utils import FunctionCallException
@@ -116,22 +116,21 @@ def convert_base64_to_np_array(image_url: str) -> np.ndarray:
 
 
 def rescale_image(bytes: bytes, content_type: str, max_dimension: int) -> str:
+    """Resize if needed and always re-encode as JPEG, applying EXIF orientation."""
     img = Image.open(io.BytesIO(bytes))
+    img = ImageOps.exif_transpose(img)
+
     longest = max(img.width, img.height)
+    if longest > max_dimension:
+        scale = max_dimension / longest
+        img = img.resize(new_size := (round(img.width * scale), round(img.height * scale)), resample=Image.Resampling.LANCZOS)
 
-    if longest <= max_dimension:
-        data = base64.b64encode(bytes).decode("utf-8")
-        return f"data:{content_type};base64,{data}"
-
-    scale = max_dimension / longest
-    new_size = (int(img.width * scale), int(img.height * scale))
-    img = img.resize(new_size, resample=Image.Resampling.LANCZOS)
+    img = img.convert("RGB")
     buffer = io.BytesIO()
-    format = content_type.split("/")[-1].upper()
-    format = "JPEG" if format not in ("JPEG", "PNG", "WEBP") else format
-    img.save(buffer, format=format, quality=85)
-    image_bytes = buffer.getvalue()
-    data = base64.b64encode(image_bytes).decode("utf-8")
+    img.save(buffer, format="JPEG", quality=85, optimize=True)
+    content_type = "image/jpeg"
+
+    data = base64.b64encode(buffer.getvalue()).decode("utf-8")
     return f"data:{content_type};base64,{data}"
 
 
