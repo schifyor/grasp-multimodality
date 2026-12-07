@@ -70,7 +70,13 @@ models:
     modality: [text, audio]
     description: "OpenAIs small audio model for Audio analysis"
 
-# clap_model: clapcap  # CLAP audio captioning fallback, only used when no audio LLM is configured
+# Small local sound-caption fallback when no audio LLM is configured (CC BY-NC 4.0).
+# Set audio_caption: null to disable. Weights are downloaded on first use.
+audio_caption:
+  model: MU-NLPC/whisper-tiny-audio-captioning
+  device: null  # auto-detect CUDA, otherwise CPU
+  max_new_tokens: 100
+  fallback_on_error: false
 
 tool_choice: env(TOOL_CHOICE:auto)
 

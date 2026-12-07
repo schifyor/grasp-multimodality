@@ -78,6 +78,41 @@
   }
 
   $: analyzeEntries = parseAnalyzeResults(toolName, message?.result);
+
+  let loadImagePayload = null;
+  let showLoadImageLinkFallback = false;
+  let activeLoadImageUrl = '';
+  $: loadImagePayload = parseLoadImageResult(toolName, message?.result);
+  $: {
+    const nextUrl = loadImagePayload?.url ?? '';
+    if (nextUrl !== activeLoadImageUrl) {
+      activeLoadImageUrl = nextUrl;
+      showLoadImageLinkFallback = false;
+    }
+  }
+
+  function parseLoadImageResult(name, value) {
+    if (name !== 'load' || typeof value !== 'string') return null;
+    const trimmed = value.trim();
+    if (!trimmed) return null;
+
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+      if (parsed.type !== 'image_url') return null;
+
+      const url = parsed?.image_url?.url;
+      if (typeof url !== 'string' || !url.trim()) return null;
+
+      return { url: url.trim() };
+    } catch {
+      return null;
+    }
+  }
+
+  function handleLoadImageError() {
+    showLoadImageLinkFallback = true;
+  }
   $: loadImagePayload = parseLoadImageResult(toolName, message?.result);
   $: {
     const nextUrl = loadImagePayload?.url ?? '';
@@ -406,7 +441,6 @@
         </section>
       {/if}
     {/each}
-<<<<<<< HEAD
   {:else if result?.type === 'search'}
     <SearchResults {result} />
   {:else if result?.type === 'boolean'}
@@ -419,6 +453,27 @@
     <ShapesResult {result} />
   {:else if result?.type === 'cea_annotations' || result?.type === 'el_annotations'}
     <AnnotationsResult {result} />
+  {:else if loadImagePayload}
+    <section class="load-image-preview" aria-label="Loaded image preview">
+      {#if !showLoadImageLinkFallback}
+        <img
+          class="load-image-preview__image"
+          src={loadImagePayload.url}
+          alt="Loaded entity preview"
+          loading="lazy"
+          on:error={handleLoadImageError}
+        />
+      {:else}
+        <a
+          class="load-image-preview__link"
+          href={loadImagePayload.url}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Open image source
+        </a>
+      {/if}
+    </section>
   {:else if result?.formatted}
     <MarkdownContent content={nestBulletsUnderEnumeration(result.formatted)} />
   {/if}
@@ -451,34 +506,6 @@
     <footer class="limits" class:limits--reached={limitReached}>
       {limitParts.join(' · ')}{limitReached ? ' · limit reached' : ''}
     </footer>
-||||||| parent of 798378a (add image preview on load())
-  {:else if message?.result}
-    <MarkdownContent content={message.result} />
-=======
-  {:else if loadImagePayload}
-    <section class="load-image-preview" aria-label="Loaded image preview">
-      {#if !showLoadImageLinkFallback}
-        <img
-          class="load-image-preview__image"
-          src={loadImagePayload.url}
-          alt="Loaded entity preview"
-          loading="lazy"
-          on:error={handleLoadImageError}
-        />
-      {:else}
-        <a
-          class="load-image-preview__link"
-          href={loadImagePayload.url}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Open image source
-        </a>
-      {/if}
-    </section>
-  {:else if message?.result}
-    <MarkdownContent content={message.result} />
->>>>>>> 798378a (add image preview on load())
   {/if}
 </MessageCard>
 
