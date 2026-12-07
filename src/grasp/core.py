@@ -298,7 +298,11 @@ def generate(
     print(task_input)
     text_input = task.setup(task_input)
 
-    enable_load = Modality.IMAGE in config.get_default_model.modality and config.load_user_input
+    enable_load = (
+        bool(config.models)
+        and Modality.IMAGE in config.get_default_model.modality
+        and config.load_user_input
+    )
 
     image_urls: list[str] = []
     audio_inputs: list[str] = []
@@ -394,7 +398,9 @@ def generate(
 
     limits = Limits(config.max_steps, config.max_time)
 
-    supports_image_input = Modality.IMAGE in config.get_default_model.modality
+    supports_image_input = (
+        bool(config.models) and Modality.IMAGE in config.get_default_model.modality
+    )
 
     # add user input
     if image_urls and config.load_user_input:
